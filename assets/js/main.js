@@ -84,7 +84,7 @@ window.showToast = function(msg, type = '') {
 window.toggleFavorite = function(roomId, element) {
   if (!window.isLoggedIn) {
     window.showToast('Please sign in to favorite rooms', 'info');
-    window.openModal('login');
+    window.location.href = window.baseUrl + 'auth/login.php';
     return;
   }
 
@@ -109,14 +109,61 @@ window.toggleFavorite = function(roomId, element) {
     });
 };
 
+// === MESSAGING ===
+document.addEventListener('submit', function(e) {
+  if (e.target.id === 'message-form') {
+    e.preventDefault();
+    const form = e.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = 'Sending...';
+
+    const formData = new FormData(form);
+    fetch(`${window.baseUrl}process-message.php`, {
+      method: 'POST',
+      body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        window.showToast(data.message, 'success');
+        window.closeModal('message');
+        form.reset();
+      } else {
+        window.showToast(data.message, 'error');
+      }
+    })
+    .catch(err => {
+      console.error('Messaging failed:', err);
+      window.showToast('Failed to send message. Please try again.', 'error');
+    })
+    .finally(() => {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalText;
+    });
+  }
+});
+
 // Initialize toast from URL parameters
 window.addEventListener('DOMContentLoaded', () => {
   const urlParams = new URLSearchParams(window.location.search);
+  let hasMsg = false;
+  
   if (urlParams.has('success')) {
     window.showToast(urlParams.get('success'), 'success');
+    hasMsg = true;
   }
   if (urlParams.has('error')) {
     window.showToast(urlParams.get('error'), 'error');
+    hasMsg = true;
+  }
+
+  // Clear URL parameters so they don't show again on refresh
+  if (hasMsg) {
+    const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+    window.history.replaceState({path: cleanUrl}, '', cleanUrl);
   }
 });
 

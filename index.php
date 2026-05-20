@@ -1,21 +1,32 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
-include 'includes/db.php';
+session_start();
+require_once 'includes/db.php';
+require_once 'class/Room.php';
 
-// Fetch featured rooms from database
-$query = "SELECT r.*, (SELECT image_path FROM room_images WHERE room_id = r.id LIMIT 1) as main_image FROM rooms r LIMIT 6";
-$stmt = $pdo->prepare($query);
-$stmt->execute();
-$rooms = $stmt->fetchAll();
+$roomObj = new Room();
 
 // Get saved rooms for current student
 $saved_room_ids = [];
 if (isset($_SESSION['user_id'])) {
+    // Fetch rooms with images
+    $stmt = $pdo->query("SELECT * FROM rooms WHERE status = 'approved' ORDER BY created_at DESC LIMIT 6");
+    $rooms = [];
+    while ($row = $stmt->fetch()) {
+        // Get up to 4 images for this room
+        $imgStmt = $pdo->prepare("SELECT image_path FROM room_images WHERE room_id = ? LIMIT 4");
+        $imgStmt->execute([$row['id']]);
+        $row['images'] = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+        $rooms[] = $row;
+    }
     $stmt = $pdo->prepare("SELECT room_id FROM saved_rooms WHERE student_id = ?");
     $stmt->execute([$_SESSION['user_id']]);
     $saved_room_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+} else {
+    $rooms = $roomObj->getAllRooms();
 }
 
+$page_title = "Home - RoomKH";
+$root = '';
 include 'includes/header.php';
 ?>
 
@@ -25,32 +36,46 @@ include 'includes/header.php';
     <div class="hero-inner">
       <div class="hero-text">
         <div class="hero-badge">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
-          Phnom Penh · Students First
+          <span></span>
+          Students First · Phnom Penh
         </div>
-        <h1>Find your perfect <em>room</em> near your university</h1>
-        <p>Affordable rooms & apartments for students studying in Phnom Penh. Verified listings near RUPP, ITC, PPIT, and more.</p>
+        <h1>
+          Find the perfect <em>room</em> for your university life.
+        </h1>
+        <p>
+          Browse verified student rooms and apartments across Phnom Penh. Close to campus, affordable, and safe.
+        </p>
         <div class="hero-cta">
-          <a href="#search" class="btn btn-primary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            Search Rooms
-          </a>
-          <a href="#how-it-works" class="btn btn-outline">How It Works</a>
+          <a href="#rooms" class="btn btn-primary">Explore Rooms</a>
+          <a href="#how-it-works" class="btn btn-outline">How it Works</a>
         </div>
         <div class="hero-stats">
-          <div class="stat-item"><strong>1,240+</strong><span>Verified Rooms</span></div>
-          <div class="stat-item"><strong>12</strong><span>Districts</span></div>
-          <div class="stat-item"><strong>$50+</strong><span>Starting Price</span></div>
+          <div>
+            <strong>1,200+</strong>
+            <span>Verified Units</span>
+          </div>
+          <div>
+            <strong>12</strong>
+            <span>Districts</span>
+          </div>
+          <div>
+            <strong>100%</strong>
+            <span>Student Focus</span>
+          </div>
         </div>
       </div>
       <div class="hero-image">
-        <img src="assets/images/hero.png" alt="Modern student room in Phnom Penh" width="700" height="525" loading="eager">
-        <div class="hero-image-overlay">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
-          <div>
-            <div class="price">$120/mo</div>
-            <div class="label">Featured Listing · Toul Kork</div>
-          </div>
+        <div class="hero-image-wrapper">
+          <img src="assets/images/hero.png" alt="Modern student room">
+        </div>
+        <div class="hero-badge-glass">
+           <div class="hero-badge-icon">
+             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11l-3 3-2-2"/></svg>
+           </div>
+           <div class="hero-badge-text">
+             <h4>Trusted by Students</h4>
+             <p>Verified Landlords only</p>
+           </div>
         </div>
       </div>
     </div>
@@ -60,41 +85,40 @@ include 'includes/header.php';
 <!-- SEARCH BAR -->
 <section class="search-section" id="search">
   <div class="container">
-    <div class="search-bar">
+    <form action="rooms.php" method="GET" class="search-bar">
       <div class="search-field">
-        <label for="search-district">District</label>
-        <select id="search-district">
+        <label>District</label>
+        <select name="district">
           <option value="">All Districts</option>
-          <option value="Toul Kork">Toul Kork (ទួលគោក)</option>
-          <option value="Chamkarmon">Chamkarmon (ចំការម៉ន)</option>
-          <option value="Daun Penh">Daun Penh (ដូនពេញ)</option>
-          <option value="Sen Sok">Sen Sok (សែនសុខ)</option>
+          <option value="Toul Kork">Toul Kork</option>
+          <option value="Chamkarmon">Chamkarmon</option>
+          <option value="Daun Penh">Daun Penh</option>
+          <option value="Sen Sok">Sen Sok</option>
         </select>
       </div>
       <div class="search-field">
-        <label for="search-price">Max Price (USD/month)</label>
-        <select id="search-price">
+        <label>Price Range</label>
+        <select name="max_price">
           <option value="">Any Price</option>
-          <option>Under $100</option>
-          <option>$100 – $200</option>
-          <option>$200 – $400</option>
-          <option>$400+</option>
+          <option value="100">Under $100</option>
+          <option value="200">$100 - $200</option>
+          <option value="400">$200 - $400</option>
         </select>
       </div>
       <div class="search-field">
-        <label for="search-type">Room Type</label>
-        <select id="search-type">
+        <label>Room Type</label>
+        <select name="type">
           <option value="">All Types</option>
           <option value="single">Single Room</option>
           <option value="studio">Studio</option>
           <option value="apartment">Apartment</option>
         </select>
       </div>
-      <button class="btn btn-primary" onclick="window.location.href='<?php echo $base_url; ?>rooms.php?district=' + document.getElementById('search-district').value + '&type=' + document.getElementById('search-type').value + '&max_price=' + document.getElementById('search-price').value" style="height:48px;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-        Search
+      <button type="submit" class="btn btn-primary">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        Find Rooms
       </button>
-    </div>
+    </form>
   </div>
 </section>
 
@@ -103,50 +127,65 @@ include 'includes/header.php';
   <div class="container">
     <div class="section-header">
       <div>
-        <p class="section-label">Available Now</p>
-        <h2 class="section-title">Featured Rooms & Apartments</h2>
-        <p class="section-subtitle">Hand-picked premium listings for students in Phnom Penh</p>
+        <p class="section-label">Top Picks</p>
+        <h2 class="section-title">Explore Featured Rooms</h2>
+        <p class="section-subtitle">Verified listings with all standard amenities included.</p>
       </div>
-      <a href="#" class="link-all">View all listings <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a>
+      <a href="rooms.php" class="link-all">View All Listings</a>
     </div>
 
     <div class="rooms-grid">
       <?php if (count($rooms) > 0): ?>
         <?php foreach ($rooms as $room): ?>
-          <article class="room-card">
-            <div class="room-card-image">
-              <img src="<?php echo $room['main_image'] ? $base_url . ltrim($room['main_image'], '/') : $base_url . 'assets/images/hero.png'; ?>" alt="<?php echo htmlspecialchars($room['title']); ?>" loading="lazy">
-              <span class="room-badge" style="background: var(--color-surface); color: var(--color-text);"><?php echo ucfirst($room['type']); ?></span>
+          <article class="room-card" data-id="<?php echo $room['id']; ?>">
+            <div class="room-card-gallery">
+              <div class="gallery-main">
+                <img src="<?php echo getImageUrl($room['images'][0] ?? '', $base_url); ?>" alt="<?php echo htmlspecialchars($room['title']); ?>">
+              </div>
+              
+              <?php if (!empty($room['images'])): ?>
+                <div class="room-card-thumbnails">
+                  <?php foreach ($room['images'] as $index => $img_path): ?>
+                    <div class="card-thumb-item <?php echo $index === 0 ? 'active' : ''; ?>" 
+                         onclick="swapCardImage(<?php echo $room['id']; ?>, '<?php echo getImageUrl($img_path, $base_url); ?>', this)">
+                      <img src="<?php echo getImageUrl($img_path, $base_url); ?>" alt="Thumb">
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              <?php endif; ?>
+
+              <span class="room-badge"><?php echo ucfirst($room['type']); ?></span>
+              
+              <div class="room-price-tag">
+                $<?php echo number_format($room['price'], 0); ?>
+                <span>/mo</span>
+              </div>
+
+              <div class="verified-badge">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><polyline points="20 6 9 17 4 12"/></svg>
+                Verified
+              </div>
+
               <?php $is_saved = in_array($room['id'], $saved_room_ids); ?>
-              <button class="room-save <?php echo $is_saved ? 'saved' : ''; ?>" 
-                      onclick="toggleFavorite(<?php echo $room['id']; ?>, this)"
-                      aria-label="<?php echo $is_saved ? 'Remove from saved' : 'Save room'; ?>">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="<?php echo $is_saved ? 'currentColor' : 'none'; ?>" stroke="currentColor" stroke-width="2">
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-                </svg>
+              <button class="room-save <?php echo $is_saved ? 'saved' : ''; ?>" onclick="toggleFavorite(<?php echo $room['id']; ?>, this)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="<?php echo $is_saved ? 'currentColor' : 'none'; ?>" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
             </div>
+
             <div class="room-card-body">
-              <div class="room-price">$<?php echo number_format($room['price'], 0); ?> <span class="room-price-unit">/ month</span></div>
-              <div class="room-title"><?php echo htmlspecialchars($room['title']); ?></div>
-              <div class="room-location">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                <?php echo htmlspecialchars($room['district'] . ', ' . $room['address']); ?>
-              </div>
-              <div style="display: flex; gap: 10px; margin-top: 20px;">
-                <a href="room.php?id=<?php echo $room['id']; ?>" class="btn btn-primary" style="flex: 1; justify-content: center; padding: 8px; font-size: 14px;">Details</a>
-                <?php if (isset($_SESSION['user_id']) && $_SESSION['user_id'] == $room['landlord_id']): ?>
-                  <a href="landlord/edit-room.php?id=<?php echo $room['id']; ?>" class="btn btn-outline" style="flex: 1; justify-content: center; padding: 8px; font-size: 14px;">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 5px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    Edit
-                  </a>
-                <?php endif; ?>
-              </div>
+              <h3 class="room-card-title"><?php echo htmlspecialchars($room['title']); ?></h3>
+              <p class="room-card-location">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <?php echo htmlspecialchars($room['district']); ?>
+              </p>
+              <a href="room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-view-details">View Details</a>
             </div>
           </article>
         <?php endforeach; ?>
       <?php else: ?>
-        <p style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--color-text-muted);">No rooms found in the database. <a href="<?php echo $base_url; ?>auth/register.php?role=landlord" style="color: var(--color-primary);">List the first one!</a></p>
+        <div class="detail-card" style="grid-column: 1/-1; padding: 60px; text-align: center; background: var(--color-surface-2);">
+            <p style="color: var(--color-text-muted);">No rooms found yet.</p>
+        </div>
       <?php endif; ?>
     </div>
   </div>
@@ -157,61 +196,57 @@ include 'includes/header.php';
   <div class="container">
     <div class="section-header">
       <div>
-        <p class="section-label">By Location</p>
+        <p class="section-label">Locations</p>
         <h2 class="section-title">Browse by District</h2>
-        <p class="section-subtitle">Find rooms near your university campus</p>
       </div>
     </div>
     <div class="areas-grid">
       <div class="area-card">
         <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
         <div class="area-name">Toul Kork</div>
-        <div class="area-count">ទួលគោក</div>
+        <div class="area-count">Phnom Penh</div>
       </div>
       <div class="area-card">
         <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
         <div class="area-name">Chamkarmon</div>
-        <div class="area-count">ចំការម៉ន</div>
+        <div class="area-count">Phnom Penh</div>
       </div>
       <div class="area-card">
-        <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></div>
-        <div class="area-name">Daun Penh</div>
-        <div class="area-count">ដូនពេញ</div>
-      </div>
-      <div class="area-card">
-        <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></div>
+        <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
         <div class="area-name">Sen Sok</div>
-        <div class="area-count">សែនសុខ</div>
+        <div class="area-count">Phnom Penh</div>
+      </div>
+      <div class="area-card">
+        <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16"/><path d="M12 7v10M9 7v10M15 7v10"/></svg></div>
+        <div class="area-name">Daun Penh</div>
+        <div class="area-count">Phnom Penh</div>
       </div>
     </div>
   </div>
 </section>
 
 <!-- HOW IT WORKS -->
-<section class="section hiw-section" id="how-it-works">
+<section class="section" id="how-it-works">
   <div class="container">
-    <div class="section-header">
-      <div>
-        <p class="section-label">Simple Steps</p>
-        <h2 class="section-title">How It Works</h2>
-        <p class="section-subtitle">Find and book your room in 3 easy steps</p>
-      </div>
+    <div class="section-header centered">
+        <p class="section-label">Simplicity</p>
+        <h2 class="section-title">How RoomKH Works</h2>
     </div>
     <div class="hiw-grid">
       <div class="hiw-step">
         <div class="hiw-number">1</div>
-        <h3>Search & Filter</h3>
-        <p>Search by district, price range, room type, and university proximity.</p>
+        <h3>Search & Save</h3>
+        <p>Browse through hundreds of verified rooms near your campus and save your favorites for later.</p>
       </div>
       <div class="hiw-step">
         <div class="hiw-number">2</div>
-        <h3>Contact Owner</h3>
-        <p>Message landlords directly through the platform or visit in person.</p>
+        <h3>Connect Directly</h3>
+        <p>Inquire about rooms instantly via our messaging system or contact the landlord via phone.</p>
       </div>
       <div class="hiw-step">
         <div class="hiw-number">3</div>
-        <h3>Move In!</h3>
-        <p>Sign the rental agreement and move into your new student home.</p>
+        <h3>Move In</h3>
+        <p>Book a viewing, sign your agreement, and move into your new student home with confidence.</p>
       </div>
     </div>
   </div>

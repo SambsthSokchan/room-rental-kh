@@ -1,5 +1,7 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 include '../includes/db.php';
 include '../includes/auth-check.php';
 
@@ -10,169 +12,414 @@ if ($_SESSION['role'] !== 'student') {
 
 $student_id = $_SESSION['user_id'];
 
-// Fetch saved rooms
-$stmt = $pdo->prepare("SELECT r.*, (SELECT image_path FROM room_images WHERE room_id = r.id LIMIT 1) as main_image FROM saved_rooms s JOIN rooms r ON s.room_id = r.id WHERE s.student_id = ? ORDER BY s.saved_at DESC");
-$stmt->execute([$student_id]);
-$saved_rooms = $stmt->fetchAll();
-
-// Fetch student details
+// Fetch user details
 $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->execute([$student_id]);
 $user = $stmt->fetch();
 
+// Stats
+$stmt_saved = $pdo->prepare("SELECT COUNT(*) FROM saved_rooms WHERE student_id = ?");
+$stmt_saved->execute([$student_id]);
+$saved_count = $stmt_saved->fetchColumn();
+
+$stmt_msg = $pdo->prepare("SELECT COUNT(*) FROM messages WHERE sender_id = ?");
+$stmt_msg->execute([$student_id]);
+$msg_count = $stmt_msg->fetchColumn();
+
 include '../includes/header.php';
 ?>
 
-<section class="section">
-    <div class="container">
-        <div class="section-header" style="margin-bottom: 40px;">
-            <div>
-                <p class="section-label">Guest Profile</p>
-                <h2 class="section-title" style="font-size: 42px; margin-bottom: 8px;">Hello, <?php echo htmlspecialchars($user['first_name']); ?></h2>
-                <p class="section-subtitle">Manage your account details and view your favorite room listings.</p>
-            </div>
-            <button class="btn btn-outline" onclick="openModal('edit-profile')" style="margin-top: 20px;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                Edit Account
-            </button>
-        </div>
+<style>
+    .perfect-profile-header {
+        background: linear-gradient(135deg, var(--color-primary-highlight) 0%, var(--color-bg) 100%);
+        padding: 60px 0;
+        border-bottom: 1px solid var(--color-divider);
+        margin-bottom: 50px;
+        position: relative;
+        overflow: hidden;
+    }
 
-        <!-- Identity Card (Landlord Style) -->
-        <div class="room-card" style="padding: 40px; margin-bottom: 40px;">
-            <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 40px; padding-bottom: 30px; border-bottom: 1px solid var(--color-surface-2);">
-                <div style="width: 80px; height: 80px; background: var(--color-primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700;">
-                    <?php echo strtoupper(substr($user['first_name'] ?? 'U', 0, 1)); ?>
+    .perfect-profile-header::after {
+        content: '';
+        position: absolute;
+        top: -50px;
+        right: -50px;
+        width: 300px;
+        height: 300px;
+        background: var(--color-primary);
+        opacity: 0.05;
+        border-radius: 50%;
+    }
+
+    .profile-card-main {
+        display: flex;
+        align-items: center;
+        gap: 40px;
+        position: relative;
+        z-index: 2;
+    }
+
+    .large-avatar-wrapper {
+        position: relative;
+        width: 140px;
+        height: 140px;
+    }
+
+    .large-avatar {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid white;
+        box-shadow: var(--shadow-lg);
+        background: var(--color-primary);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 48px;
+        font-weight: 800;
+    }
+
+    .avatar-edit-btn {
+        position: absolute;
+        bottom: 5px;
+        right: 5px;
+        width: 36px;
+        height: 36px;
+        background: var(--color-primary);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 3px solid var(--color-bg);
+        cursor: pointer;
+        transition: transform 0.2s;
+    }
+
+    .avatar-edit-btn:hover {
+        transform: scale(1.1);
+    }
+
+    .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 30px;
+        margin-bottom: 50px;
+    }
+
+    .info-item {
+        background: white;
+        padding: 20px 25px;
+        border-radius: 24px;
+        border: 1.5px solid var(--color-divider);
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .info-item:hover {
+        border-color: var(--color-primary);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    }
+
+    .info-icon {
+        width: 48px;
+        height: 48px;
+        background: var(--color-surface-2);
+        color: var(--color-primary);
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .info-content p:first-child {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--color-text-faint);
+        margin-bottom: 2px;
+    }
+
+    .info-content p:last-child {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--color-text);
+    }
+</style>
+
+<div class="perfect-profile-header">
+    <div class="container">
+        <div class="profile-card-main">
+            <div class="large-avatar-wrapper">
+                <div class="large-avatar">
+                    <?php if (!empty($user['profile_image'])): ?>
+                        <img src="<?php echo $base_url . $user['profile_image']; ?>" alt="Profile"
+                            style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+                    <?php else: ?>
+                        <?php echo strtoupper(substr($user['first_name'], 0, 1)); ?>
+                    <?php endif; ?>
                 </div>
-                <div>
-                    <h3 style="font-size: 24px; margin-bottom: 5px;"><?php echo htmlspecialchars(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')); ?></h3>
-                    <p style="color: var(--color-text-muted);"><?php echo htmlspecialchars($user['email'] ?? ''); ?></p>
-                    <span class="room-badge" style="display: inline-block; margin-top: 10px; background: var(--color-primary-highlight); color: var(--color-primary); border: 1px solid var(--color-primary);">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 5px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                        Student Account
+                <button class="avatar-edit-btn" onclick="openModal('edit-profile')" title="Change Photo">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                    </svg>
+                </button>
+            </div>
+
+            <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                    <span class="room-badge"
+                        style="background: var(--color-primary); color: white; border: none;">Student</span>
+                    <span
+                        style="font-size: 13px; color: var(--color-success); font-weight: 700; display: flex; align-items: center; gap: 4px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="3">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        Verified Profile
                     </span>
                 </div>
-            </div>
-
-            <div class="profile-details" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 30px;">
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); margin-bottom: 8px;">Phone Number</label>
-                    <p style="font-size: 16px; font-weight: 500;"><?php echo htmlspecialchars($user['phone'] ?: 'Not provided'); ?></p>
-                </div>
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); margin-bottom: 8px;">University</label>
-                    <p style="font-size: 16px; font-weight: 500;"><?php echo htmlspecialchars($user['university'] ?: 'Not provided'); ?></p>
-                </div>
-                <div>
-                    <label style="display: block; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); margin-bottom: 8px;">Member Since</label>
-                    <p style="font-size: 16px; font-weight: 500;"><?php echo $user['created_at'] ? date('M d, Y', strtotime($user['created_at'])) : 'Unknown'; ?></p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Premium Stat Cards -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 60px;">
-            <div class="room-card" style="padding: 24px; border-left: 4px solid var(--color-primary); display: flex; align-items: center; gap: 20px; background: var(--color-surface);">
-                <div style="width: 48px; height: 48px; background: var(--color-primary-highlight); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--color-primary);">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                </div>
-                <div>
-                    <h3 style="font-size: 24px; font-family: var(--font-body); font-weight: 700; margin-bottom: 2px;"><?php echo count($saved_rooms); ?></h3>
-                    <p style="font-size: 12px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Saved Rooms</p>
-                </div>
-            </div>
-            
-            <div class="room-card" style="padding: 24px; border-left: 4px solid var(--color-secondary); display: flex; align-items: center; gap: 20px; background: var(--color-surface);">
-                <div style="width: 48px; height: 48px; background: color-mix(in oklab, var(--color-secondary) 15%, transparent); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--color-secondary);">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                </div>
-                <div>
-                    <h3 style="font-size: 24px; font-family: var(--font-body); font-weight: 700; margin-bottom: 2px;">0</h3>
-                    <p style="font-size: 12px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Messages</p>
-                </div>
-            </div>
-
-            <div class="room-card" style="padding: 24px; border-left: 4px solid var(--color-text-faint); display: flex; align-items: center; gap: 20px; background: var(--color-surface);">
-                <div style="width: 48px; height: 48px; background: var(--color-surface-2); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--color-text-muted);">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-                </div>
-                <div>
-                    <h3 style="font-size: 20px; font-family: var(--font-body); font-weight: 700; margin-bottom: 2px; text-transform: uppercase;"><?php echo htmlspecialchars($user['university'] ?: 'Not Set'); ?></h3>
-                    <p style="font-size: 12px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">University</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Favorites Section -->
-        <div class="section-header" style="margin-bottom: 30px;">
-            <h3 style="font-size: 24px; font-family: var(--font-display); font-weight: 700; color: var(--color-text);">My Favorites</h3>
-        </div>
-
-        <div class="rooms-grid" style="margin-bottom: 60px;">
-            <?php if (count($saved_rooms) > 0): ?>
-                <?php foreach ($saved_rooms as $room): ?>
-                    <article class="room-card">
-                        <div class="room-card-image">
-                            <?php 
-                            $img_src = $room['main_image'] ?: '/assets/images/hero.png';
-                            if (strpos($img_src, '/') === 0) { $img_src = $base_url . ltrim($img_src, '/'); }
-                            ?>
-                            <img src="<?php echo $img_src; ?>" alt="<?php echo htmlspecialchars($room['title']); ?>">
-                            <button class="room-save saved" onclick="toggleFavorite(<?php echo $room['id']; ?>, this)">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                            </button>
-                        </div>
-                        <div class="room-card-body">
-                            <div class="room-price">$<?php echo number_format($room['price'], 0); ?> <span class="room-price-unit">/ mo</span></div>
-                            <div class="room-title"><?php echo htmlspecialchars($room['title']); ?></div>
-                            <div class="room-location">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                                <?php echo htmlspecialchars($room['district']); ?>
-                            </div>
-                            <div style="display: flex; gap: 10px; margin-top: 20px;">
-                                <a href="../room.php?id=<?php echo $room['id']; ?>" class="btn btn-primary" style="flex: 2; justify-content: center; padding: 10px;">View Details</a>
-                                <button class="btn btn-outline" style="flex: 1; justify-content: center; padding: 10px;" onclick="openModal('contact')">Chat</button>
-                            </div>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <div class="room-card" style="grid-column: 1/-1; padding: 80px 40px; text-align: center; background: var(--color-surface-2); border-style: dashed; border-width: 2px;">
-                    <div style="width: 80px; height: 80px; background: var(--color-surface); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; color: var(--color-text-faint); box-shadow: var(--shadow-sm);">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <h1
+                    style="font-size: 48px; font-family: var(--font-display); font-weight: 800; color: var(--color-text); line-height: 1.1; margin-bottom: 15px;">
+                    <?php echo htmlspecialchars($user['first_name'] . ' ' . $user['last_name']); ?>
+                </h1>
+                <div style="display: flex; gap: 30px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span
+                            style="font-size: 24px; font-weight: 800; color: var(--color-primary);"><?php echo $saved_count; ?></span>
+                        <span
+                            style="font-size: 13px; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Saved
+                            Rooms</span>
                     </div>
-                    <h4 style="font-size: 22px; font-family: var(--font-display); font-weight: 700; margin-bottom: 12px; color: var(--color-text);">No saved rooms yet</h4>
-                    <p style="color: var(--color-text-muted); margin-bottom: 30px; font-size: 16px; max-width: 400px; margin-inline: auto;">Start exploring rooms across Phnom Penh and save the ones you like for quick access later.</p>
-                    <a href="../rooms.php" class="btn btn-primary" style="padding: 12px 32px;">Start Exploring</a>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span
+                            style="font-size: 24px; font-weight: 800; color: var(--color-secondary);"><?php echo $msg_count; ?></span>
+                        <span
+                            style="font-size: 13px; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Inquiries
+                            Sent</span>
+                    </div>
                 </div>
-            <?php endif; ?>
-        </div>
+            </div>
 
-        <!-- App Preferences -->
-        <div class="container container--narrow" style="margin-top: 80px;">
-            <div class="room-card" style="padding: 40px;">
-                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 25px;">
-                    <div style="width: 32px; height: 4px; background: var(--color-primary); border-radius: 2px;"></div>
-                    <h4 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-primary);">App Preferences</h4>
-                </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button class="btn btn-primary" onclick="openModal('edit-profile')"
+                    style="border-radius: 14px; padding: 12px 25px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        style="margin-right: 8px;">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                    Edit Profile
+                </button>
                 
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 24px; background: var(--color-surface-2); border-radius: var(--radius-xl); border: 1px solid var(--color-border);">
-                    <div style="display: flex; align-items: center; gap: 20px;">
-                        <div style="width: 48px; height: 48px; background: var(--color-surface); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--color-primary); box-shadow: var(--shadow-sm); border: 1px solid var(--color-border);">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                        </div>
-                        <div>
-                            <p style="font-weight: 700; font-size: 16px; color: var(--color-text);">Interface Theme</p>
-                            <p style="font-size: 13px; color: var(--color-text-muted);">Switch between light and dark modes.</p>
-                        </div>
+                <?php if ($user['landlord_request'] === 'none'): ?>
+                    <form action="request-landlord.php" method="POST" style="margin: 0;">
+                        <button type="submit" class="btn btn-outline" style="border-radius: 14px; padding: 10px 25px; width: 100%;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
+                                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                            </svg>
+                            Request Landlord Status
+                        </button>
+                    </form>
+                <?php elseif ($user['landlord_request'] === 'pending'): ?>
+                    <div style="text-align: center; background: rgba(255, 152, 0, 0.1); color: var(--color-warning); padding: 10px; border-radius: 14px; font-size: 13px; font-weight: 700;">
+                        Landlord Request Pending
                     </div>
-                    <button class="btn btn-outline" data-theme-toggle style="padding: 10px 20px;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
-                        Change Theme
-                    </button>
-                </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
+</div>
+
+<section class="section" style="padding-top: 0;">
+    <div class="container">
+        <div class="info-grid">
+            <div class="info-item">
+                <div class="info-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                        <polyline points="22,6 12,13 2,6" />
+                    </svg>
+                </div>
+                <div class="info-content">
+                    <p>Email Address</p>
+                    <p><?php echo htmlspecialchars($user['email']); ?></p>
+                </div>
+            </div>
+
+            <div class="info-item">
+                <div class="info-icon" style="color: var(--color-secondary);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path
+                            d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                </div>
+                <div class="info-content">
+                    <p>Phone Number</p>
+                    <p><?php echo htmlspecialchars($user['phone'] ?: 'Not Added'); ?></p>
+                </div>
+            </div>
+
+            <div class="info-item">
+                <div class="info-icon" style="color: #8b5cf6;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                        <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                    </svg>
+                </div>
+                <div class="info-content">
+                    <p>University</p>
+                    <p><?php echo htmlspecialchars($user['university'] ?: 'General'); ?></p>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <h2 style="font-size: 24px; font-weight: 800;">Recently Saved Rooms</h2>
+            <a href="dashboard.php"
+                style="color: var(--color-primary); font-weight: 700; font-size: 14px; text-decoration: none;">View All
+                Favorites</a>
+        </div>
+
+        <?php
+        // Fetch top 3 saved rooms for preview
+        $stmt_favs = $pdo->prepare("SELECT r.*, 
+                                   (SELECT image_path FROM room_images WHERE room_id = r.id LIMIT 1) as cover_image 
+                                   FROM saved_rooms s
+                                   JOIN rooms r ON s.room_id = r.id
+                                   WHERE s.student_id = ?
+                                   ORDER BY s.saved_at DESC LIMIT 3");
+        $stmt_favs->execute([$student_id]);
+        $recent_favs = $stmt_favs->fetchAll();
+        ?>
+
+        <?php if (count($recent_favs) > 0): ?>
+            <div class="rooms-grid">
+                <?php foreach ($recent_favs as $room): ?>
+                    <article class="room-card">
+                        <div class="room-card-gallery">
+                            <div class="gallery-main">
+                                <img src="<?php echo getImageUrl($room['cover_image'] ?? '', $base_url); ?>"
+                                    alt="<?php echo htmlspecialchars($room['title']); ?>">
+                            </div>
+                            <span class="room-badge"><?php echo ucfirst($room['type']); ?></span>
+                            <div class="room-price-tag">$<?php echo number_format($room['price'], 0); ?></div>
+                        </div>
+                        <div class="room-card-body">
+                            <h3 class="room-card-title" style="font-size: 16px;"><?php echo htmlspecialchars($room['title']); ?>
+                            </h3>
+                            <a href="../room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-primary"
+                                style="width: 100%; justify-content: center; margin-top: 10px; font-size: 12px;">View Room</a>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div
+                style="text-align: center; padding: 40px; background: var(--color-surface-2); border-radius: 20px; border: 2px dashed var(--color-divider);">
+                <p style="color: var(--color-text-muted);">You haven't saved any rooms yet.</p>
+                <a href="../rooms.php" class="btn btn-outline" style="margin-top: 15px;">Browse Rooms</a>
+            </div>
+        <?php endif; ?>
+    </div>
 </section>
+
+<!-- Edit Profile Modal -->
+<div class="modal-overlay" id="modal-edit-profile" role="dialog">
+    <div class="modal" style="max-width: 500px;">
+        <div class="modal-header">
+            <h3>Edit Your Profile</h3>
+            <button class="modal-close" onclick="closeModal('edit-profile')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <form action="../auth/process-profile-update.php" method="POST" enctype="multipart/form-data">
+            <div class="modal-body">
+                <div class="form-group" style="text-align: center; margin-bottom: 30px;">
+                    <label style="cursor: pointer;">
+                        <div
+                            style="width: 80px; height: 80px; background: var(--color-surface-2); border-radius: 50%; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--color-divider); overflow: hidden;">
+                            <img id="avatar-preview"
+                                src="<?php echo !empty($user['profile_image']) ? $base_url . $user['profile_image'] : ''; ?>"
+                                style="width: 100%; height: 100%; object-fit: cover; <?php echo empty($user['profile_image']) ? 'display:none;' : ''; ?>">
+                            <svg id="avatar-placeholder" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2"
+                                style="<?php echo !empty($user['profile_image']) ? 'display:none;' : ''; ?>">
+                                <path
+                                    d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                                <circle cx="12" cy="13" r="4" />
+                            </svg>
+                        </div>
+                        <span style="font-size: 12px; color: var(--color-primary); font-weight: 700;">Change
+                            Photo</span>
+                        <input type="file" name="profile_image" id="profile-image-input" hidden accept="image/*">
+                    </label>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                    <div class="form-group">
+                        <label>First Name</label>
+                        <input type="text" name="first_name" class="form-control"
+                            value="<?php echo htmlspecialchars($user['first_name']); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
+                    </div>
+                    <div class="form-group">
+                        <label>Last Name</label>
+                        <input type="text" name="last_name" class="form-control"
+                            value="<?php echo htmlspecialchars($user['last_name']); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" class="form-control"
+                        value="<?php echo htmlspecialchars($user['phone']); ?>">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>University</label>
+                    <input type="text" name="university" class="form-control"
+                        value="<?php echo htmlspecialchars($user['university']); ?>">
+                </div>
+
+                <hr style="border: none; border-top: 1px solid var(--color-divider); margin: 20px 0;">
+
+                <div class="form-group">
+                    <label>New Password (Leave blank to keep current)</label>
+                    <input type="password" name="new_password" class="form-control" placeholder="••••••••">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('edit-profile')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.getElementById('profile-image-input').addEventListener('change', function (e) {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+            document.getElementById('avatar-preview').src = event.target.result;
+            document.getElementById('avatar-preview').style.display = 'block';
+            document.getElementById('avatar-placeholder').style.display = 'none';
+        }
+        reader.readAsDataURL(e.target.files[0]);
+    });
+</script>
 
 <?php include '../includes/footer.php'; ?>

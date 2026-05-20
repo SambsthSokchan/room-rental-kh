@@ -1,24 +1,29 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
-include '../includes/db.php';
+session_start();
+require_once '../includes/db.php';
+require_once '../class/User.php';
 
-$error = "";
+$root = '../';
+$page_title = "Login";
+$error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email    = $_POST['email'];
-    $password = $_POST['password'];
+    $userObj = new User();
+    $user = $userObj->login($_POST['email'], $_POST['password']);
 
-    $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
-
-    if ($user && password_verify($password, $user['password'])) {
+    if ($user) {
         $_SESSION['user_id'] = $user['id'];
+        $_SESSION['name']    = $user['first_name'];
         $_SESSION['role']    = $user['role'];
-        $_SESSION['first_name'] = $user['first_name'];
+        $_SESSION['profile_image'] = $user['profile_image'];
 
-        // Redirect to Profile (Central Hub)
-        header("Location: ../" . $user['role'] . "/profile.php");
+        // Redirect by role
+        if ($user['role'] === 'admin')
+            header("Location: ../admin/dashboard.php");
+        elseif ($user['role'] === 'landlord')
+            header("Location: ../landlord/dashboard.php");
+        else
+            header("Location: ../student/dashboard.php");
         exit();
     } else {
         $error = "Invalid email or password!";
@@ -30,33 +35,32 @@ include '../includes/header.php';
 
 <section class="section">
     <div class="container container--narrow">
-        <div class="room-card" style="padding: 40px;">
-            <div style="text-align: center; margin-bottom: 30px;">
-                <h1 style="font-size: 32px; margin-bottom: 10px;">Sign In</h1>
-                <p style="color: var(--color-text-muted);">Access your RoomKH account</p>
-            </div>
+        <div class="auth-card">
+            <h2>Sign In to RoomKH</h2>
 
             <?php if ($error): ?>
-                <div style="background: var(--color-primary-highlight); color: var(--color-error); padding: 12px; border-radius: var(--radius-md); margin-bottom: 20px; font-size: 14px; text-align: center; border: 1px solid var(--color-error);">
-                    <?php echo $error; ?>
+                <div class="alert alert-error">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span><?= htmlspecialchars($error) ?></span>
                 </div>
             <?php endif; ?>
 
-            <form action="login.php" method="POST">
+            <form method="POST">
                 <div class="form-group">
-                    <label for="email">Email Address</label>
-                    <input type="email" name="email" id="email" placeholder="name@example.com" required>
+                    <label>Email</label>
+                    <input type="email" name="email" required placeholder="your@email.com">
                 </div>
                 <div class="form-group">
-                    <label for="password">Password</label>
-                    <input type="password" name="password" id="password" placeholder="••••••••" required>
+                    <label>Password</label>
+                    <input type="password" name="password" required placeholder="Your password">
                 </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;">Sign In</button>
+                <button type="submit" class="btn btn-primary" style="width:100%">
+                    Sign In
+                </button>
             </form>
-
-            <div style="text-align: center; margin-top: 24px; font-size: 14px; color: var(--color-text-muted);">
-                Don't have an account? <a href="register.php" style="color: var(--color-primary); font-weight: 600;">Create one</a>
-            </div>
+            <p style="margin-top:1rem;text-align:center">
+                No account? <a href="register.php">Register here</a>
+            </p>
         </div>
     </div>
 </section>

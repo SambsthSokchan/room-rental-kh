@@ -33,6 +33,37 @@ try {
         exit();
     } 
     
+    else if ($action === 'update') {
+        $first_name = trim($_POST['first_name']);
+        $last_name  = trim($_POST['last_name']);
+        $phone      = trim($_POST['phone']);
+        $university = trim($_POST['university']);
+        $role       = $_POST['role'] ?? 'student';
+
+        if (empty($first_name) || empty($last_name)) {
+            header("Location: dashboard.php?error=Names cannot be empty");
+            exit();
+        }
+
+        if (!in_array($role, ['student', 'landlord', 'admin'])) {
+            header("Location: dashboard.php?error=Invalid role");
+            exit();
+        }
+
+        $stmt = $pdo->prepare("UPDATE users SET first_name = ?, last_name = ?, phone = ?, university = ?, role = ? WHERE id = ?");
+        $stmt->execute([$first_name, $last_name, $phone, $university, $role, $target_id]);
+
+        // Optional Password Update
+        if (!empty($_POST['password'])) {
+            $hashed_password = password_hash($_POST['password'], PASSWORD_DEFAULT);
+            $stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+            $stmt->execute([$hashed_password, $target_id]);
+        }
+        
+        header("Location: dashboard.php?success=User updated successfully");
+        exit();
+    }
+    
     else if ($action === 'change_role') {
         $new_role = $_POST['new_role'] ?? '';
         if (in_array($new_role, ['student', 'landlord', 'admin'])) {
@@ -41,6 +72,20 @@ try {
             header("Location: dashboard.php?success=User role updated to " . ucfirst($new_role));
             exit();
         }
+    }
+    
+    else if ($action === 'approve_landlord') {
+        $stmt = $pdo->prepare("UPDATE users SET role = 'landlord', landlord_request = 'none' WHERE id = ?");
+        $stmt->execute([$target_id]);
+        header("Location: dashboard.php?success=Landlord request approved");
+        exit();
+    }
+    
+    else if ($action === 'reject_landlord') {
+        $stmt = $pdo->prepare("UPDATE users SET landlord_request = 'none' WHERE id = ?");
+        $stmt->execute([$target_id]);
+        header("Location: dashboard.php?success=Landlord request rejected");
+        exit();
     }
 
     header("Location: dashboard.php?error=Unknown action");

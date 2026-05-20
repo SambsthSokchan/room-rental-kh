@@ -28,13 +28,17 @@ include '../includes/header.php';
 
         <div class="room-card" style="padding: 40px; margin-top: 30px;">
             <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 40px; padding-bottom: 30px; border-bottom: 1px solid var(--color-surface-2);">
-                <div style="width: 80px; height: 80px; background: #2d3436; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700;">
-                    <?php echo strtoupper(substr($user['first_name'], 0, 1)); ?>
+                <div style="width: 80px; height: 80px; background: #2d3436; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; overflow: hidden;">
+                    <?php if (!empty($user['profile_image'])): ?>
+                        <img src="<?php echo $base_url . $user['profile_image']; ?>" alt="Profile" style="width: 100%; height: 100%; object-fit: cover;">
+                    <?php else: ?>
+                        <?php echo strtoupper(substr($user['first_name'], 0, 1)); ?>
+                    <?php endif; ?>
                 </div>
                 <div>
                     <h3 style="font-size: 24px; margin-bottom: 5px;"><?php echo htmlspecialchars($user['first_name'] . ' ' . $user['last_name']); ?></h3>
                     <p style="color: var(--color-text-muted);"><?php echo htmlspecialchars($user['email']); ?></p>
-                    <span class="room-badge" style="display: inline-block; margin-top: 10px; background: #dfe6e9; color: #2d3436; border: 1px solid #b2bec3;">
+                    <span class="badge" style="margin-top: 10px; background: #dfe6e9; color: #2d3436; border: 1px solid #b2bec3;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 5px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         Administrator
                     </span>

@@ -15,22 +15,68 @@ $university = trim($_POST['university']);
 
 // Basic validation
 if (empty($first_name) || empty($last_name)) {
-    header("Location: " . $_SERVER['HTTP_REFERER'] . "?error=Names cannot be empty");
+    $redirect_url = strtok($_SERVER['HTTP_REFERER'], '?');
+    header("Location: " . $redirect_url . "?error=Names cannot be empty");
     exit();
 }
 
+if (preg_match('/\d/', $first_name) || preg_match('/\d/', $last_name)) {
+    $redirect_url = strtok($_SERVER['HTTP_REFERER'], '?');
+    header("Location: " . $redirect_url . "?error=Names cannot contain numbers");
+    exit();
+}
+
+// Check if name is already taken by another user
+$name_check = $pdo->prepare("SELECT id FROM users WHERE first_name = ? AND last_name = ? AND id != ?");
+$name_check->execute([$first_name, $last_name, $user_id]);
+if ($name_check->rowCount() > 0) {
+    $redirect_url = strtok($_SERVER['HTTP_REFERER'], '?');
+    header("Location: " . $redirect_url . "?error=This name combination already exists");
+    exit();
+}
+
+// Handle Profile Image Upload
+$profile_image = null;
+if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
+    $upload_dir = '../uploads/profiles/';
+    if (!is_dir($upload_dir)) {
+        mkdir($upload_dir, 0777, true);
+    }
+
+    $file_ext = strtolower(pathinfo($_FILES['profile_image']['name'], PATHINFO_EXTENSION));
+    $allowed_extensions = ['jpg', 'jpeg', 'png', 'webp'];
+
+    if (in_array($file_ext, $allowed_extensions)) {
+        $new_filename = 'profile_' . $user_id . '_' . time() . '.' . $file_ext;
+        $dest_path = $upload_dir . $new_filename;
+
+        if (move_uploaded_file($_FILES['profile_image']['tmp_name'], $dest_path)) {
+            $profile_image = 'uploads/profiles/' . $new_filename;
+        }
+    }
+}
+
 try {
-    $stmt = $pdo->prepare("UPDATE users SET first_name = ?, last_name = ?, phone = ?, university = ? WHERE id = ?");
-    $stmt->execute([$first_name, $last_name, $phone, $university, $user_id]);
+    if ($profile_image) {
+        $stmt = $pdo->prepare("UPDATE users SET first_name = ?, last_name = ?, phone = ?, university = ?, profile_image = ? WHERE id = ?");
+        $stmt->execute([$first_name, $last_name, $phone, $university, $profile_image, $user_id]);
+        $_SESSION['profile_image'] = $profile_image;
+    } else {
+        $stmt = $pdo->prepare("UPDATE users SET first_name = ?, last_name = ?, phone = ?, university = ? WHERE id = ?");
+        $stmt->execute([$first_name, $last_name, $phone, $university, $user_id]);
+    }
 
     // Update session variables so header/profile reflects changes immediately
     $_SESSION['first_name'] = $first_name;
 
-    header("Location: " . $_SERVER['HTTP_REFERER'] . "?success=Profile updated successfully!");
+    // Clean the referer URL to prevent stacking success/error parameters
+    $redirect_url = strtok($_SERVER['HTTP_REFERER'], '?');
+    header("Location: " . $redirect_url . "?success=Profile updated successfully!");
     exit();
 
 } catch (PDOException $e) {
-    header("Location: " . $_SERVER['HTTP_REFERER'] . "?error=Database error: " . $e->getMessage());
+    $redirect_url = strtok($_SERVER['HTTP_REFERER'], '?');
+    header("Location: " . $redirect_url . "?error=Database error: " . $e->getMessage());
     exit();
 }
 ?>

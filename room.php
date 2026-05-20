@@ -74,44 +74,47 @@ include 'includes/header.php';
 
             <!-- Right Column: Pricing & Contact -->
             <div class="room-sidebar">
-                <div class="room-card" style="padding: 30px; position: sticky; top: 120px;">
-                    <div class="room-price" style="font-size: 32px; margin-bottom: 20px;">
+                <div class="room-card" style="padding: 35px; position: sticky; top: 120px; box-shadow: var(--shadow-lg);">
+                    <div class="room-price" style="font-size: 36px; margin-bottom: 25px; align-items: baseline;">
                         $<?php echo number_format($room['price'], 0); ?> 
-                        <span class="room-price-unit" style="font-size: 16px;">/ month</span>
+                        <span class="room-price-unit" style="font-size: 16px; margin-left: 5px;">/ month</span>
                     </div>
 
-                    <div style="margin: 25px 0; padding-top: 25px; border-top: 1px solid var(--color-divider);">
-                        <p style="font-size: 12px; color: var(--color-text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 15px;">LANDLORD</p>
-                        <div style="display: flex; align-items: center; gap: 15px;">
-                            <div style="width: 50px; height: 50px; background: var(--color-primary-highlight); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--color-primary);">
+                    <div style="margin: 30px 0; padding-top: 25px; border-top: 1px solid var(--color-divider);">
+                        <label style="display: block; font-size: 11px; color: var(--color-text-faint); text-transform: uppercase; font-weight: 700; letter-spacing: 0.1em; margin-bottom: 20px;">Landlord Information</label>
+                        <div style="display: flex; align-items: center; gap: 18px;">
+                            <div style="width: 56px; height: 56px; background: var(--color-text); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--color-surface); font-size: 18px; box-shadow: var(--shadow-sm);">
                                 <?php echo substr($room['first_name'], 0, 1) . substr($room['last_name'], 0, 1); ?>
                             </div>
                             <div>
-                                <h4 style="font-size: 16px; font-family: var(--font-body);"><?php echo htmlspecialchars($room['first_name'] . ' ' . $room['last_name']); ?></h4>
-                                <p style="font-size: 13px; color: var(--color-text-muted);">Member since <?php echo date("Y"); ?></p>
+                                <h4 style="font-size: 17px; font-family: var(--font-body); font-weight: 700; color: var(--color-text);"><?php echo htmlspecialchars($room['first_name'] . ' ' . $room['last_name']); ?></h4>
+                                <p style="font-size: 13px; color: var(--color-text-muted);">Verified Owner</p>
                             </div>
                         </div>
                     </div>
 
-                    <?php if (isset($_SESSION['user_id']) && $_SESSION['user_id'] == $room['landlord_id']): ?>
-                        <a href="landlord/edit-room.php?id=<?php echo $room['id']; ?>" class="btn btn-outline" style="width: 100%; justify-content: center; padding: 15px; margin-bottom: 30px; border-color: var(--color-primary); color: var(--color-primary);">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                            Edit This Listing
-                        </a>
-                    <?php endif; ?>
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <?php if (isset($_SESSION['user_id']) && $_SESSION['user_id'] == $room['landlord_id']): ?>
+                            <a href="landlord/edit-room.php?id=<?php echo $room['id']; ?>" class="btn btn-outline" style="width: 100%; justify-content: center; padding: 15px; border-color: var(--color-primary); color: var(--color-primary); border-radius: 12px;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                Edit This Listing
+                            </a>
+                        <?php else: ?>
+                            <button class="btn btn-primary" style="width: 100%; justify-content: center; padding: 16px; border-radius: 12px; font-size: 15px;" onclick="openModal('contact')">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                Send Message
+                            </button>
+                            
+                            <a href="tel:<?php echo $room['phone']; ?>" class="btn btn-outline" style="width: 100%; justify-content: center; padding: 16px; border-radius: 12px; font-size: 15px;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                                Call Landlord
+                            </a>
+                        <?php endif; ?>
+                    </div>
 
-                    <button class="btn btn-primary" style="width: 100%; justify-content: center; padding: 15px; margin-bottom: 15px;" onclick="openModal('contact')">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                        Send Message
-                    </button>
-                    
-                    <a href="tel:<?php echo $room['phone']; ?>" class="btn btn-outline" style="width: 100%; justify-content: center; padding: 15px;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                        Call Landlord
-                    </a>
-
-                    <div style="text-align: center; margin-top: 20px;">
-                        <button style="color: var(--color-text-muted); font-size: 14px; font-weight: 500;" onclick="window.showToast('❤️ Room saved to favorites!')">
+                    <div style="text-align: center; margin-top: 25px;">
+                        <button style="color: var(--color-text-muted); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px;" onclick="window.showToast('❤️ Room saved to favorites!')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                             Add to Favorites
                         </button>
                     </div>

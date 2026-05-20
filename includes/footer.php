@@ -117,16 +117,32 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
-    <form action="<?php echo $base_url; ?>auth/process-profile-update.php" method="POST">
+    <form action="<?php echo $base_url; ?>auth/process-profile-update.php" method="POST" enctype="multipart/form-data">
         <div class="modal-body">
+            <div class="form-group" style="text-align: center; margin-bottom: 20px;">
+                <div style="position: relative; width: 100px; height: 100px; margin: 0 auto;">
+                    <div id="profile-preview" style="width: 100px; height: 100px; border-radius: 50%; background: var(--color-surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid var(--color-primary);">
+                        <?php if (!empty($_SESSION['profile_image'])): ?>
+                            <img src="<?php echo $base_url . $_SESSION['profile_image']; ?>" style="width: 100%; height: 100%; object-fit: cover;">
+                        <?php else: ?>
+                            <span style="font-size: 32px; font-weight: 700; color: var(--color-primary);"><?php echo strtoupper(substr($_SESSION['name'] ?? 'U', 0, 1)); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <label for="edit-profile-image" style="position: absolute; bottom: 0; right: 0; background: var(--color-primary); color: white; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 2px solid white; box-shadow: var(--shadow-sm);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </label>
+                    <input type="file" name="profile_image" id="edit-profile-image" hidden accept="image/*" onchange="previewProfileImage(this)">
+                </div>
+                <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 8px;">Click icon to upload new photo</p>
+            </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                 <div class="form-group">
                     <label for="edit-first-name">First Name</label>
-                    <input type="text" name="first_name" id="edit-first-name" value="<?php echo htmlspecialchars($_SESSION['first_name'] ?? ''); ?>" required>
+                    <input type="text" name="first_name" id="edit-first-name" value="<?php echo htmlspecialchars($_SESSION['first_name'] ?? ''); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
                 </div>
                 <div class="form-group">
                     <label for="edit-last-name">Last Name</label>
-                    <input type="text" name="last_name" id="edit-last-name" value="<?php echo htmlspecialchars($user['last_name'] ?? ''); ?>" required>
+                    <input type="text" name="last_name" id="edit-last-name" value="<?php echo htmlspecialchars($user['last_name'] ?? ''); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
                 </div>
             </div>
             <div class="form-group">
@@ -145,6 +161,19 @@
     </form>
   </div>
 </div>
+
+<script>
+function previewProfileImage(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const preview = document.getElementById('profile-preview');
+            preview.innerHTML = `<img src="${e.target.result}" style="width: 100%; height: 100%; object-fit: cover;">`;
+        }
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+</script>
 
 <!-- Scripts -->
 <script src="<?php echo $base_url; ?>assets/js/main.js?v=<?php echo time(); ?>"></script>
