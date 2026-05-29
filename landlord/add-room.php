@@ -11,6 +11,9 @@ if ($_SESSION['role'] !== 'landlord') {
 include '../includes/header.php';
 ?>
 
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <section class="section">
     <div class="container container--narrow">
         <div class="room-card" style="padding: 40px;">
@@ -60,6 +63,14 @@ include '../includes/header.php';
                 </div>
 
                 <div class="form-group">
+                    <label>Pin Location on Map</label>
+                    <div id="room-map" style="height: 300px; width: 100%; border-radius: var(--radius-lg); border: 2px solid var(--color-divider); z-index: 1;"></div>
+                    <input type="hidden" name="latitude" id="latitude" value="11.5564">
+                    <input type="hidden" name="longitude" id="longitude" value="104.9282">
+                    <p style="font-size: 12px; color: var(--color-text-muted); margin-top: 8px;">Drag the marker or click on the map to set the exact location.</p>
+                </div>
+
+                <div class="form-group">
                     <label for="description">Description & Amenities</label>
                     <textarea name="description" id="description" rows="5" placeholder="Include details like Wi-Fi, AC, Parking, Electricity price, etc."></textarea>
                 </div>
@@ -87,6 +98,29 @@ include '../includes/header.php';
 </section>
 
 <script>
+// Map Manager
+const map = L.map('room-map').setView([11.5564, 104.9282], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+let marker = L.marker([11.5564, 104.9282], {draggable: true}).addTo(map);
+
+function updateCoordinates(lat, lng) {
+    document.getElementById('latitude').value = lat;
+    document.getElementById('longitude').value = lng;
+}
+
+map.on('click', function(e) {
+    marker.setLatLng(e.latlng);
+    updateCoordinates(e.latlng.lat, e.latlng.lng);
+});
+
+marker.on('dragend', function(e) {
+    const position = marker.getLatLng();
+    updateCoordinates(position.lat, position.lng);
+});
+
 // Gallery Manager
 let selectedFiles = new DataTransfer();
 const imagesInput = document.getElementById('images');

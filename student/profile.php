@@ -176,8 +176,7 @@ include '../includes/header.php';
 
             <div style="flex: 1;">
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
-                    <span class="room-badge"
-                        style="background: var(--color-primary); color: white; border: none;">Student</span>
+                    <span style="display: inline-flex; align-items: center; justify-content: center; background: var(--color-primary); color: white; padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; box-shadow: 0 4px 12px rgba(0, 102, 51, 0.2);">Student</span>
                     <span
                         style="font-size: 13px; color: var(--color-success); font-weight: 700; display: flex; align-items: center; gap: 4px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -189,29 +188,27 @@ include '../includes/header.php';
                 </div>
                 <h1
                     style="font-size: 48px; font-family: var(--font-display); font-weight: 800; color: var(--color-text); line-height: 1.1; margin-bottom: 15px;">
-                    <?php echo htmlspecialchars($user['first_name'] . ' ' . $user['last_name']); ?>
+                    <?php echo htmlspecialchars(ucwords(strtolower($user['first_name'] . ' ' . $user['last_name']))); ?>
                 </h1>
                 <div style="display: flex; gap: 30px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span
                             style="font-size: 24px; font-weight: 800; color: var(--color-primary);"><?php echo $saved_count; ?></span>
                         <span
-                            style="font-size: 13px; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Saved
-                            Rooms</span>
+                            style="font-size: 13px; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Saved <?php echo $saved_count == 1 ? 'Room' : 'Rooms'; ?></span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span
                             style="font-size: 24px; font-weight: 800; color: var(--color-secondary);"><?php echo $msg_count; ?></span>
                         <span
-                            style="font-size: 13px; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;">Inquiries
-                            Sent</span>
+                            style="font-size: 13px; color: var(--color-text-muted); font-weight: 600; text-transform: uppercase;"><?php echo $msg_count == 1 ? 'Inquiry' : 'Inquiries'; ?> Sent</span>
                     </div>
                 </div>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; gap: 12px; align-items: center;">
                 <button class="btn btn-primary" onclick="openModal('edit-profile')"
-                    style="border-radius: 14px; padding: 12px 25px;">
+                    style="border-radius: 14px; padding: 12px 25px; justify-content: center;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         style="margin-right: 8px;">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -222,7 +219,7 @@ include '../includes/header.php';
                 
                 <?php if ($user['landlord_request'] === 'none'): ?>
                     <form action="request-landlord.php" method="POST" style="margin: 0;">
-                        <button type="submit" class="btn btn-outline" style="border-radius: 14px; padding: 10px 25px; width: 100%;">
+                        <button type="submit" class="btn btn-outline" style="border-radius: 14px; padding: 12px 25px; justify-content: center; background: white;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;">
                                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                                 <polyline points="9 22 9 12 15 12 15 22"></polyline>
@@ -231,7 +228,7 @@ include '../includes/header.php';
                         </button>
                     </form>
                 <?php elseif ($user['landlord_request'] === 'pending'): ?>
-                    <div style="text-align: center; background: rgba(255, 152, 0, 0.1); color: var(--color-warning); padding: 10px; border-radius: 14px; font-size: 13px; font-weight: 700;">
+                    <div style="text-align: center; background: rgba(255, 152, 0, 0.1); color: var(--color-warning); padding: 12px 25px; border-radius: 14px; font-size: 13px; font-weight: 700;">
                         Landlord Request Pending
                     </div>
                 <?php endif; ?>
@@ -296,7 +293,9 @@ include '../includes/header.php';
         <?php
         // Fetch top 3 saved rooms for preview
         $stmt_favs = $pdo->prepare("SELECT r.*, 
-                                   (SELECT image_path FROM room_images WHERE room_id = r.id LIMIT 1) as cover_image 
+                                   (SELECT image_path FROM room_images WHERE room_id = r.id LIMIT 1) as cover_image,
+                                   (SELECT COALESCE(AVG(rating), 5.0) FROM reviews WHERE room_id = r.id) as avg_rating,
+                                   (SELECT COUNT(*) FROM reviews WHERE room_id = r.id) as review_count
                                    FROM saved_rooms s
                                    JOIN rooms r ON s.room_id = r.id
                                    WHERE s.student_id = ?
@@ -320,8 +319,16 @@ include '../includes/header.php';
                         <div class="room-card-body">
                             <h3 class="room-card-title" style="font-size: 16px;"><?php echo htmlspecialchars($room['title']); ?>
                             </h3>
-                            <a href="../room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-primary"
-                                style="width: 100%; justify-content: center; margin-top: 10px; font-size: 12px;">View Room</a>
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: auto; width: 100%; gap: 10px; padding-top: 15px;">
+                                <div style="display: flex; gap: 12px; color: var(--color-text-muted); font-size: 13px; font-weight: 500;">
+                                    <span style="display: flex; align-items: center; gap: 4px;">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                        <?php echo number_format($room['avg_rating'], 1); ?>
+                                        <span style="color: var(--color-text-faint); margin-left: 2px;">(<?php echo $room['review_count']; ?> Review<?php echo $room['review_count'] == 1 ? '' : 's'; ?>)</span>
+                                    </span>
+                                </div>
+                                <a href="../room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-primary" style="flex: 1; padding: 8px 12px; font-size: 12px; border-radius: 8px; justify-content: center;">View Room</a>
+                            </div>
                         </div>
                     </article>
                 <?php endforeach; ?>
@@ -374,12 +381,12 @@ include '../includes/header.php';
                     <div class="form-group">
                         <label>First Name</label>
                         <input type="text" name="first_name" class="form-control"
-                            value="<?php echo htmlspecialchars($user['first_name']); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
+                            value="<?php echo htmlspecialchars(ucwords(strtolower($user['first_name']))); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
                     </div>
                     <div class="form-group">
                         <label>Last Name</label>
                         <input type="text" name="last_name" class="form-control"
-                            value="<?php echo htmlspecialchars($user['last_name']); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
+                            value="<?php echo htmlspecialchars(ucwords(strtolower($user['last_name']))); ?>" required pattern="^[^0-9]+$" title="Numbers are not allowed">
                     </div>
                 </div>
 

@@ -12,6 +12,8 @@ class Room {
 
     public function getAllRooms() {
         $query = "SELECT r.*, u.first_name, u.last_name, u.phone, u.email,
+                         (SELECT COALESCE(AVG(rating), 5.0) FROM reviews WHERE room_id = r.id) as avg_rating,
+                         (SELECT COUNT(*) FROM reviews WHERE room_id = r.id) as review_count,
                          (SELECT image_path FROM room_images
                           WHERE room_id = r.id LIMIT 1) AS cover_image
                   FROM " . $this->table . " r
@@ -26,6 +28,8 @@ class Room {
 
     public function searchRooms($district = '', $max_price = '', $type = '', $min_price = '') {
         $query = "SELECT r.*, u.first_name, u.last_name, u.phone, u.email,
+                         (SELECT COALESCE(AVG(rating), 5.0) FROM reviews WHERE room_id = r.id) as avg_rating,
+                         (SELECT COUNT(*) FROM reviews WHERE room_id = r.id) as review_count,
                          (SELECT image_path FROM room_images
                           WHERE room_id = r.id LIMIT 1) AS cover_image
                   FROM " . $this->table . " r
@@ -58,11 +62,14 @@ class Room {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getRoomById($id) {
-        $query = "SELECT r.*, u.first_name, u.last_name, u.phone, u.email
+    public function getRoomById($id, $ignore_status = false) {
+        $status_check = $ignore_status ? "" : "AND r.status = 'approved'";
+        $query = "SELECT r.*, u.first_name, u.last_name, u.phone, u.email,
+                         (SELECT COALESCE(AVG(rating), 5.0) FROM reviews WHERE room_id = r.id) as avg_rating,
+                         (SELECT COUNT(*) FROM reviews WHERE room_id = r.id) as review_count
                   FROM " . $this->table . " r
                   JOIN users u ON r.landlord_id = u.id
-                  WHERE r.id = :id AND r.status = 'approved'
+                  WHERE r.id = :id $status_check
                   LIMIT 1";
 
         $stmt = $this->conn->prepare($query);

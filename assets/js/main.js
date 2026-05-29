@@ -109,6 +109,42 @@ window.toggleFavorite = function(roomId, element) {
     });
 };
 
+window.openMessageModal = function(roomId, landlordId, roomTitle) {
+  if (!window.isLoggedIn) {
+    window.showToast('Please sign in to contact the landlord', 'info');
+    setTimeout(() => {
+      window.location.href = window.baseUrl + 'auth/login.php';
+    }, 1500);
+    return;
+  }
+  
+  const modal = document.getElementById('modal-message');
+  if (modal) {
+    modal.querySelector('input[name="room_id"]').value = roomId;
+    modal.querySelector('input[name="receiver_id"]').value = landlordId;
+    modal.querySelector('.inquiry-room-title').textContent = 'Inquiry for: ' + roomTitle;
+    
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+};
+
+window.openMap = function(locationString) {
+  const modal = document.getElementById('modal-map');
+  if (modal) {
+    const iframe = document.getElementById('map-iframe');
+    const title = modal.querySelector('.map-modal-title');
+    
+    if (title) title.textContent = 'Map: ' + locationString;
+    
+    const encodedLocation = encodeURIComponent(locationString);
+    iframe.src = `https://maps.google.com/maps?q=${encodedLocation}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+    
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+};
+
 // === MESSAGING ===
 document.addEventListener('submit', function(e) {
   if (e.target.id === 'message-form') {

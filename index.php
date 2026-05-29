@@ -5,24 +5,30 @@ require_once 'class/Room.php';
 
 $roomObj = new Room();
 
+// Fetch top 6 rooms with images and ratings (for both logged in and logged out users)
+$stmt = $pdo->query("
+    SELECT r.*, 
+           (SELECT COALESCE(AVG(rating), 5.0) FROM reviews WHERE room_id = r.id) as avg_rating,
+           (SELECT COUNT(*) FROM reviews WHERE room_id = r.id) as review_count
+    FROM rooms r 
+    WHERE status = 'approved' 
+    ORDER BY created_at DESC 
+    LIMIT 6
+");
+$rooms = [];
+while ($row = $stmt->fetch()) {
+    $imgStmt = $pdo->prepare("SELECT image_path FROM room_images WHERE room_id = ? LIMIT 4");
+    $imgStmt->execute([$row['id']]);
+    $row['images'] = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+    $rooms[] = $row;
+}
+
 // Get saved rooms for current student
 $saved_room_ids = [];
 if (isset($_SESSION['user_id'])) {
-    // Fetch rooms with images
-    $stmt = $pdo->query("SELECT * FROM rooms WHERE status = 'approved' ORDER BY created_at DESC LIMIT 6");
-    $rooms = [];
-    while ($row = $stmt->fetch()) {
-        // Get up to 4 images for this room
-        $imgStmt = $pdo->prepare("SELECT image_path FROM room_images WHERE room_id = ? LIMIT 4");
-        $imgStmt->execute([$row['id']]);
-        $row['images'] = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
-        $rooms[] = $row;
-    }
     $stmt = $pdo->prepare("SELECT room_id FROM saved_rooms WHERE student_id = ?");
     $stmt->execute([$_SESSION['user_id']]);
     $saved_room_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
-} else {
-    $rooms = $roomObj->getAllRooms();
 }
 
 $page_title = "Home - RoomKH";
@@ -178,7 +184,16 @@ include 'includes/header.php';
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 <?php echo htmlspecialchars($room['district']); ?>
               </p>
-              <a href="room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-view-details">View Details</a>
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-top: auto; width: 100%; gap: 10px;">
+                <div style="display: flex; gap: 12px; color: var(--color-text-muted); font-size: 13px; font-weight: 500;">
+                  <span style="display: flex; align-items: center; gap: 4px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    <?php echo number_format($room['avg_rating'], 1); ?>
+                    <span style="color: var(--color-text-faint); margin-left: 2px;">(<?php echo $room['review_count']; ?> Review<?php echo $room['review_count'] == 1 ? '' : 's'; ?>)</span>
+                  </span>
+                </div>
+                <a href="room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-primary" style="flex: 1; padding: 10px; font-size: 13px; border-radius: 12px; justify-content: center;">View Details</a>
+              </div>
             </div>
           </article>
         <?php endforeach; ?>
@@ -201,26 +216,26 @@ include 'includes/header.php';
       </div>
     </div>
     <div class="areas-grid">
-      <div class="area-card">
+      <a href="rooms.php?district=Toul Kork" class="area-card">
         <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
         <div class="area-name">Toul Kork</div>
         <div class="area-count">Phnom Penh</div>
-      </div>
-      <div class="area-card">
+      </a>
+      <a href="rooms.php?district=Chamkarmon" class="area-card">
         <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
         <div class="area-name">Chamkarmon</div>
         <div class="area-count">Phnom Penh</div>
-      </div>
-      <div class="area-card">
+      </a>
+      <a href="rooms.php?district=Sen Sok" class="area-card">
         <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
         <div class="area-name">Sen Sok</div>
         <div class="area-count">Phnom Penh</div>
-      </div>
-      <div class="area-card">
+      </a>
+      <a href="rooms.php?district=Daun Penh" class="area-card">
         <div class="area-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16"/><path d="M12 7v10M9 7v10M15 7v10"/></svg></div>
         <div class="area-name">Daun Penh</div>
         <div class="area-count">Phnom Penh</div>
-      </div>
+      </a>
     </div>
   </div>
 </section>

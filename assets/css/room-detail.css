@@ -132,12 +132,7 @@
 .info-item {
   display: flex;
   gap: var(--space-5);
-  margin-bottom: var(--space-6);
   align-items: center;
-}
-
-.info-item:last-child {
-  margin-bottom: 0;
 }
 
 .info-icon {

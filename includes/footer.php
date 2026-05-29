@@ -80,31 +80,29 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="modal-contact" role="dialog" aria-labelledby="modal-contact-title">
-  <div class="modal">
+<div class="modal-overlay" id="modal-message" role="dialog" aria-labelledby="modal-message-title">
+  <div class="modal" style="max-width: 450px;">
     <div class="modal-header">
-      <h3 id="modal-contact-title">Contact Landlord</h3>
-      <button class="modal-close" onclick="closeModal('contact')" aria-label="Close">
+      <h3 id="modal-message-title">Contact Landlord</h3>
+      <button class="modal-close" onclick="closeModal('message')" aria-label="Close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div class="modal-body">
-      <div class="form-group">
-        <label for="contact-name">Your Name</label>
-        <input type="text" id="contact-name" placeholder="Sophea Chan">
-      </div>
-      <div class="form-group">
-        <label for="contact-phone">Phone Number</label>
-        <input type="tel" id="contact-phone" placeholder="0xx xxx xxx">
-      </div>
-      <div class="form-group">
-        <label for="contact-message">Message</label>
-        <textarea id="contact-message" rows="4" placeholder="I'm interested in this room. When can I arrange a visit?"></textarea>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('contact')">Cancel</button>
-      <button class="btn btn-primary" onclick="window.showToast('✅ Message sent! The landlord will contact you soon.', 'success'); closeModal('contact');">Send Message</button>
+      <form id="message-form">
+        <input type="hidden" name="room_id" value="">
+        <input type="hidden" name="receiver_id" value="">
+        
+        <div class="form-group" style="margin-bottom: 20px;">
+          <label style="font-weight: 700; color: var(--color-primary); font-size: 14px;" class="inquiry-room-title">Inquiry for Room</label>
+          <textarea name="message" class="form-control" rows="5" placeholder="Type your message to the landlord..." required style="width: 100%; padding: 15px; border-radius: var(--radius-lg); border: 1.5px solid var(--color-border); background: var(--color-surface-2); font-family: inherit; resize: none; margin-top: 10px;"></textarea>
+        </div>
+        
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 14px; border-radius: 12px; justify-content: center; font-size: 15px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          Send Message Now
+        </button>
+      </form>
     </div>
   </div>
 </div>
@@ -159,6 +157,20 @@
             <button type="submit" class="btn btn-primary">Save Changes</button>
         </div>
     </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-map" role="dialog" aria-labelledby="modal-map-title">
+  <div class="modal" style="max-width: 800px; width: 95%;">
+    <div class="modal-header">
+      <h3 id="modal-map-title" class="map-modal-title">Location Map</h3>
+      <button class="modal-close" onclick="closeModal('map')" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" style="padding: 0; height: 500px; border-radius: 0 0 16px 16px; overflow: hidden;">
+      <iframe id="map-iframe" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    </div>
   </div>
 </div>
 

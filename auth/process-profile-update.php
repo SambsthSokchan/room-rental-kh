@@ -66,6 +66,12 @@ try {
         $stmt->execute([$first_name, $last_name, $phone, $university, $user_id]);
     }
 
+    if (!empty($_POST['new_password'])) {
+        $hashed_password = password_hash($_POST['new_password'], PASSWORD_DEFAULT);
+        $stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $stmt->execute([$hashed_password, $user_id]);
+    }
+
     // Update session variables so header/profile reflects changes immediately
     $_SESSION['first_name'] = $first_name;
 

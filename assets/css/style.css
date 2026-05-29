@@ -7,5 +7,61 @@
 @import url('layout.css');     /* Container, Nav, Footer, Modals, Toasts */
 @import url('components.css'); /* Hero, Search, Districts, HIW, Tabs */
 @import url('cards.css');      /* Room Cards, Stats Cards, Auth Cards */
-@import url('room-detail.css');/* Room Detail Page Specific Styles */
+@import url('room-detail.css?v=2');/* Room Detail Page Specific Styles */
 @import url('responsive.css');  /* Global Media Queries and Responsive Overrides */
+
+/* === BADGES (Cache-Busted) === */
+.badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  vertical-align: middle !important;
+  gap: 6px !important;
+  padding: 6px 12px !important;
+  border-radius: var(--radius-full) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-surface-2) !important;
+  color: var(--color-text) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  white-space: nowrap !important;
+}
+
+.badge svg {
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+/* Badge Modifiers */
+.badge-primary {
+  background: var(--color-primary-highlight) !important;
+  color: var(--color-primary) !important;
+  border-color: var(--color-primary-highlight) !important;
+}
+
+.badge-secondary {
+  background: var(--color-surface-offset) !important;
+  color: var(--color-text-muted) !important;
+  border-color: var(--color-border) !important;
+}
+
+.badge-success {
+  background: rgba(42, 122, 58, 0.1) !important;
+  color: var(--color-success) !important;
+  border-color: rgba(42, 122, 58, 0.2) !important;
+}
+
+.badge-warning {
+  background: rgba(192, 96, 16, 0.1) !important;
+  color: var(--color-warning) !important;
+  border-color: rgba(192, 96, 16, 0.2) !important;
+}
+
+.badge-error {
+  background: rgba(181, 58, 42, 0.1) !important;
+  color: var(--color-error) !important;
+  border-color: rgba(181, 58, 42, 0.2) !important;
+}

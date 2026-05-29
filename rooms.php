@@ -8,8 +8,8 @@ $roomObj = new Room();
 
 $district = $_GET['district'] ?? '';
 $type = $_GET['type'] ?? '';
-$min_price = $_GET['min_price'] ?? 0;
-$max_price = $_GET['max_price'] ?? 200;
+$min_price = isset($_GET['min_price']) && $_GET['min_price'] !== '' ? (int)$_GET['min_price'] : 0;
+$max_price = isset($_GET['max_price']) && $_GET['max_price'] !== '' ? (int)$_GET['max_price'] : 500;
 
 // Search with all filters
 $rooms_raw = $roomObj->searchRooms($district, $max_price, $type, $min_price);
@@ -101,8 +101,8 @@ include 'includes/header.php';
                             <div class="range-slider">
                                 <div class="range-fill" id="slider-fill"></div>
                                 <div class="range-input-container">
-                                    <input type="range" id="min-range" min="0" max="200" value="<?php echo $min_price; ?>" step="5">
-                                    <input type="range" id="max-range" min="0" max="200" value="<?php echo $max_price; ?>" step="5">
+                                    <input type="range" id="min-range" min="0" max="500" value="<?php echo $min_price; ?>" step="5">
+                                    <input type="range" id="max-range" min="0" max="500" value="<?php echo $max_price; ?>" step="5">
                                 </div>
                             </div>
                         </div>
@@ -165,7 +165,16 @@ include 'includes/header.php';
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                                         <?php echo htmlspecialchars($room['district']); ?>
                                     </p>
-                                    <a href="room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-view-details">View Details</a>
+                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: auto; width: 100%; gap: 10px;">
+                                        <div style="display: flex; gap: 12px; color: var(--color-text-muted); font-size: 13px; font-weight: 500;">
+                                            <span style="display: flex; align-items: center; gap: 4px;">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                                <?php echo number_format($room['avg_rating'], 1); ?>
+                                                <span style="color: var(--color-text-faint); margin-left: 2px;">(<?php echo $room['review_count']; ?> Review<?php echo $room['review_count'] == 1 ? '' : 's'; ?>)</span>
+                                            </span>
+                                        </div>
+                                        <a href="room-detail.php?id=<?php echo $room['id']; ?>" class="btn btn-primary" style="flex: 1; padding: 10px; font-size: 13px; border-radius: 12px; justify-content: center;">View Details</a>
+                                    </div>
                                 </div>
                             </article>
                         <?php endforeach; ?>

@@ -2,10 +2,10 @@
 if (session_status() === PHP_SESSION_NONE) { session_start(); } 
 
 // Dynamic Base Path Calculation
-$script_path = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
-$project_name = 'RoomKH';
-$pos = stripos($script_path, $project_name);
-$base_url = ($pos !== false) ? substr($script_path, 0, $pos + strlen($project_name)) . '/' : '/';
+$project_root = str_replace('\\', '/', dirname(__DIR__));
+$doc_root = str_replace('\\', '/', $_SERVER['DOCUMENT_ROOT']);
+$relative_path = str_ireplace($doc_root, '', $project_root);
+$base_url = '/' . ltrim($relative_path, '/') . '/';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -160,8 +160,8 @@ $base_url = ($pos !== false) ? substr($script_path, 0, $pos + strlen($project_na
 }
 .profile-menu { 
     position: absolute; top: calc(100% + 15px); right: 0; width: 260px; 
-    background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
-    border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.5);
+    background: color-mix(in oklab, var(--color-surface) 95%, transparent); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+    border-radius: 24px; border: 1px solid var(--color-border);
     box-shadow: 0 20px 50px rgba(0,0,0,0.15); padding: 12px; display: none; z-index: 1000;
     transform-origin: top right;
 }

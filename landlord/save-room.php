@@ -16,14 +16,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $type        = $_POST['type'];
     $district    = $_POST['district'];
     $address     = $_POST['address'];
-    $status      = 'approved'; // Set to approved for simplicity in this demo
+    $latitude    = isset($_POST['latitude']) ? (float)$_POST['latitude'] : null;
+    $longitude   = isset($_POST['longitude']) ? (float)$_POST['longitude'] : null;
+    $status      = 'pending'; // Changed to pending to require admin approval
 
     try {
         $pdo->beginTransaction();
 
         // 1. Insert room details
-        $stmt = $pdo->prepare("INSERT INTO rooms (landlord_id, title, description, price, type, district, address, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$landlord_id, $title, $description, $price, $type, $district, $address, $status]);
+        $stmt = $pdo->prepare("INSERT INTO rooms (landlord_id, title, description, price, type, district, address, latitude, longitude, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$landlord_id, $title, $description, $price, $type, $district, $address, $latitude, $longitude, $status]);
         $room_id = $pdo->lastInsertId();
 
         // 2. Handle image uploads

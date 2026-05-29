@@ -42,8 +42,8 @@ class Message {
         try {
             // Fetch all messages where user is either sender or receiver
             $sql = "SELECT m.*, r.title as room_title, 
-                           u_sender.first_name as sender_first, u_sender.last_name as sender_last,
-                           u_receiver.first_name as receiver_first, u_receiver.last_name as receiver_last
+                           u_sender.first_name as sender_first, u_sender.last_name as sender_last, u_sender.role as sender_role,
+                           u_receiver.first_name as receiver_first, u_receiver.last_name as receiver_last, u_receiver.role as receiver_role
                     FROM messages m 
                     JOIN rooms r ON m.room_id = r.id 
                     JOIN users u_sender ON m.sender_id = u_sender.id 
@@ -64,6 +64,7 @@ class Message {
                 
                 $other_first = $is_sender ? $msg['receiver_first'] : $msg['sender_first'];
                 $other_last = $is_sender ? $msg['receiver_last'] : $msg['sender_last'];
+                $other_role = $is_sender ? $msg['receiver_role'] : $msg['sender_role'];
 
                 $convKey = $msg['room_id'] . '_' . $other_user_id;
 
@@ -74,6 +75,7 @@ class Message {
                         'other_user_id' => $other_user_id,
                         'other_user_name' => $other_first . ' ' . $other_last,
                         'other_user_initial' => strtoupper(substr($other_first, 0, 1)),
+                        'other_user_role' => $other_role,
                         'messages' => [],
                         'last_activity' => $msg['created_at']
                     ];
@@ -101,6 +103,71 @@ class Message {
 
         } catch (PDOException $e) {
             error_log("Conversation retrieval error: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    public function getAllSystemConversations() {
+        try {
+            $sql = "SELECT m.*, r.title as room_title, 
+                           u_sender.first_name as sender_first, u_sender.last_name as sender_last, u_sender.role as sender_role,
+                           u_receiver.first_name as receiver_first, u_receiver.last_name as receiver_last, u_receiver.role as receiver_role
+                    FROM messages m 
+                    JOIN rooms r ON m.room_id = r.id 
+                    JOIN users u_sender ON m.sender_id = u_sender.id 
+                    JOIN users u_receiver ON m.receiver_id = u_receiver.id 
+                    ORDER BY m.created_at ASC";
+            
+            $stmt = $this->conn->prepare($sql);
+            $stmt->execute();
+            $allMessages = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $conversations = [];
+            foreach ($allMessages as $msg) {
+                // Group by room and the two participants (order-independent)
+                $user1 = min($msg['sender_id'], $msg['receiver_id']);
+                $user2 = max($msg['sender_id'], $msg['receiver_id']);
+                $convKey = $msg['room_id'] . '_' . $user1 . '_' . $user2;
+
+                if (!isset($conversations[$convKey])) {
+                    $conversations[$convKey] = [
+                        'room_id' => $msg['room_id'],
+                        'room_title' => $msg['room_title'],
+                        'participant1_id' => $msg['sender_id'],
+                        'participant1_name' => $msg['sender_first'] . ' ' . $msg['sender_last'],
+                        'participant1_initial' => strtoupper(substr($msg['sender_first'], 0, 1)),
+                        'participant1_role' => $msg['sender_role'],
+                        'participant2_id' => $msg['receiver_id'],
+                        'participant2_name' => $msg['receiver_first'] . ' ' . $msg['receiver_last'],
+                        'participant2_initial' => strtoupper(substr($msg['receiver_first'], 0, 1)),
+                        'participant2_role' => $msg['receiver_role'],
+                        'messages' => [],
+                        'last_activity' => $msg['created_at']
+                    ];
+                }
+
+                $conversations[$convKey]['messages'][] = [
+                    'id' => $msg['id'],
+                    'message' => $msg['message'],
+                    'created_at' => $msg['created_at'],
+                    'sender_id' => $msg['sender_id'],
+                    'sender_name' => $msg['sender_first'] . ' ' . $msg['sender_last']
+                ];
+                
+                if (strtotime($msg['created_at']) > strtotime($conversations[$convKey]['last_activity'])) {
+                    $conversations[$convKey]['last_activity'] = $msg['created_at'];
+                }
+            }
+
+            // Sort conversations by last activity descending
+            usort($conversations, function($a, $b) {
+                return strtotime($b['last_activity']) - strtotime($a['last_activity']);
+            });
+
+            return $conversations;
+
+        } catch (PDOException $e) {
+            error_log("System Conversation retrieval error: " . $e->getMessage());
             return [];
         }
     }

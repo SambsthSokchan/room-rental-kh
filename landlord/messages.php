@@ -66,6 +66,8 @@ include '../includes/header.php';
         font-size: 15px;
         line-height: 1.5;
         position: relative;
+        word-break: break-word;
+        overflow-wrap: break-word;
     }
     .chat-bubble.received {
         align-self: flex-start;
@@ -131,7 +133,13 @@ include '../includes/header.php';
                 <h2 class="section-title">Messages & Inquiries</h2>
                 <p class="section-subtitle">Manage conversations with students interested in your rooms.</p>
             </div>
-            <a href="dashboard.php" class="btn btn-outline">Back to Dashboard</a>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <button onclick="openSupportModal()" class="btn btn-primary" style="background: var(--color-secondary); color: white; border: none; font-size: 14px; display: flex; align-items: center; gap: 8px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    Contact Support
+                </button>
+                <a href="dashboard.php" class="btn btn-outline">Back to Dashboard</a>
+            </div>
         </div>
 
         <?php 
@@ -155,8 +163,13 @@ include '../includes/header.php';
                                     <div>
                                         <h4 style="font-size: 18px; font-weight: 800; color: var(--color-text); margin-bottom: 4px; font-family: var(--font-body);"><?php echo htmlspecialchars($conv['other_user_name']); ?></h4>
                                         <div style="display: flex; align-items: center; gap: 8px;">
-                                            <span class="badge" style="background: var(--color-surface-2); color: var(--color-text-muted); font-size: 11px; padding: 4px 10px; font-weight: 700;">INQUIRY</span>
-                                            <span style="font-size: 13px; font-weight: 600; color: var(--color-primary);"><?php echo htmlspecialchars($conv['room_title']); ?></span>
+                                            <?php if ($conv['other_user_role'] === 'admin'): ?>
+                                                <span class="badge" style="background: var(--color-secondary); color: white; font-size: 11px; padding: 4px 10px; font-weight: 700;">SUPPORT</span>
+                                                <span style="font-size: 13px; font-weight: 600; color: var(--color-primary);">Support Ticket</span>
+                                            <?php else: ?>
+                                                <span class="badge" style="background: var(--color-surface-2); color: var(--color-text-muted); font-size: 11px; padding: 4px 10px; font-weight: 700;">INQUIRY</span>
+                                                <span style="font-size: 13px; font-weight: 600; color: var(--color-primary);"><?php echo htmlspecialchars($conv['room_title']); ?></span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                     <span style="font-size: 12px; color: var(--color-text-muted); font-weight: 600; background: var(--color-surface-2); padding: 6px 12px; border-radius: 20px;">
@@ -302,7 +315,69 @@ function fetchUpdates() {
         })
         .catch(err => console.error('Polling error:', err));
 }
+</script>
 
+<!-- Support Modal -->
+<?php
+// Fetch first room id to use as fallback/default
+$room_stmt = $pdo->query("SELECT id FROM rooms LIMIT 1");
+$default_room_id = $room_stmt->fetchColumn() ?: 1;
+?>
+<div class="modal-overlay" id="modal-support" role="dialog" aria-labelledby="modal-support-title">
+  <div class="modal" style="max-width: 450px;">
+    <div class="modal-header">
+      <h3 id="modal-support-title">Contact Support / Admin</h3>
+      <button class="modal-close" onclick="closeModal('support')" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="support-message-form" onsubmit="sendSupportMessage(event)">
+        <input type="hidden" name="receiver_id" value="1">
+        <input type="hidden" name="room_id" value="<?php echo $default_room_id; ?>">
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="support-msg-text">How can our support team help you?</label>
+                <textarea name="message" id="support-msg-text" required placeholder="Type your message to the administrator here..." style="width: 100%; padding: 15px; border-radius: var(--radius-lg); border: 1px solid var(--color-border); background: var(--color-surface-2); font-family: inherit; resize: none; min-height: 120px;"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="closeModal('support')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Send Message</button>
+        </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openSupportModal() {
+    openModal('support');
+}
+function sendSupportMessage(e) {
+    e.preventDefault();
+    const form = document.getElementById('support-message-form');
+    const formData = new FormData(form);
+    
+    fetch('../process-message.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            closeModal('support');
+            form.reset();
+            window.showToast('✅ Message sent to Support! Admin will reply soon.', 'success');
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        } else {
+            window.showToast(data.message, 'error');
+        }
+    })
+    .catch(err => {
+        window.showToast('Failed to send support message.', 'error');
+    });
+}
 // Real-time Inbox Polling
 setInterval(fetchUpdates, 3000);
 </script>

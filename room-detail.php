@@ -5,13 +5,37 @@ require_once 'class/Room.php';
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $roomObj = new Room();
-$room = $roomObj->getRoomById($id);
+
+$ignore_status = false;
+if (isset($_SESSION['role']) && ($_SESSION['role'] === 'admin' || $_SESSION['role'] === 'landlord')) {
+    $ignore_status = true;
+}
+
+$room = $roomObj->getRoomById($id, $ignore_status);
 
 if (!$room) {
     die("Room not found!");
 }
 
 $images = $roomObj->getRoomImages($id);
+
+// Fetch reviews
+$stmtReviews = $pdo->prepare("SELECT r.*, u.first_name, u.last_name FROM reviews r JOIN users u ON r.student_id = u.id WHERE r.room_id = ? ORDER BY r.created_at DESC");
+$stmtReviews->execute([$id]);
+$reviews = $stmtReviews->fetchAll();
+
+$total_reviews = count($reviews);
+$avg_rating = 0;
+if ($total_reviews > 0) {
+    $sum = 0;
+    foreach ($reviews as $rev) {
+        $sum += $rev['rating'];
+    }
+    $avg_rating = round($sum / $total_reviews, 1);
+} else {
+    $avg_rating = 5.0; // Default if no reviews
+}
+
 $page_title = $room['title'];
 $root = '';
 include 'includes/header.php';
@@ -64,12 +88,73 @@ include 'includes/header.php';
                         <?= nl2br(htmlspecialchars($room['description'])) ?>
                     </p>
                 </div>
+
+                <!-- REVIEWS SECTION -->
+                <div class="room-info-box" style="margin-top: 25px;" id="reviews">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                        <div>
+                            <h3 style="margin-bottom: 5px;">Student Reviews</h3>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="display: flex; align-items: center; gap: 4px; color: #F59E0B;">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                    <span style="font-size: 16px; font-weight: 700; color: var(--color-text);"><?= number_format($avg_rating, 1) ?></span>
+                                </div>
+                                <span style="color: var(--color-text-muted); font-size: 14px;">(<?= $total_reviews ?> verified review<?= $total_reviews == 1 ? '' : 's' ?>)</span>
+                            </div>
+                        </div>
+                        <?php if (isset($_SESSION['user_id'])): ?>
+                            <?php if ($_SESSION['role'] === 'student'): ?>
+                                <button type="button" onclick="openReviewModal()" class="btn btn-outline" style="border-radius: 12px; padding: 10px 15px; font-size: 13px;">Write a Review</button>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <a href="<?= $base_url ?>auth/login.php" class="btn btn-outline" style="border-radius: 12px; padding: 10px 15px; font-size: 13px; text-decoration: none;">Log in to Review</a>
+                        <?php endif; ?>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        <?php if (empty($reviews)): ?>
+                            <div style="text-align: center; color: var(--color-text-muted); font-size: 14px; padding: 20px 0;">
+                                No reviews yet. Be the first to review!
+                            </div>
+                        <?php else: ?>
+                            <?php foreach ($reviews as $rev): ?>
+                                <div style="padding-bottom: 20px; border-bottom: 1px solid var(--color-divider);">
+                                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                                        <div style="width: 40px; height: 40px; background: var(--color-primary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                                            <?= strtoupper(substr($rev['first_name'], 0, 1)) ?>
+                                        </div>
+                                        <div>
+                                            <h5 style="font-size: 14px; margin-bottom: 2px;"><?= htmlspecialchars($rev['first_name'] . ' ' . substr($rev['last_name'], 0, 1) . '.') ?></h5>
+                                            <span style="font-size: 11px; color: var(--color-text-faint);"><?= date('M j, Y', strtotime($rev['created_at'])) ?></span>
+                                        </div>
+                                        <div style="margin-left: auto; display: flex; gap: 2px; color: #F59E0B;">
+                                            <?php for ($i = 1; $i <= 5; $i++): ?>
+                                                <?php if ($i <= $rev['rating']): ?>
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                                <?php else: ?>
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                                <?php endif; ?>
+                                            <?php endfor; ?>
+                                        </div>
+                                    </div>
+                                    <p style="font-size: 14px; line-height: 1.6; color: var(--color-text-muted);">
+                                        <?= nl2br(htmlspecialchars($rev['comment'])) ?>
+                                    </p>
+                                </div>
+                            <?php endforeach; ?>
+                            
+                            <?php if ($total_reviews > 3): // Logic for load more can be added later ?>
+                                <button class="btn btn-outline" style="width: 100%; justify-content: center; border-radius: 12px; margin-top: 10px;">Load All <?= $total_reviews ?> Review<?= $total_reviews == 1 ? '' : 's' ?></button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
             </div>
 
             <!-- RIGHT COLUMN: INFO & CONTACT -->
             <div class="room-info">
                 <div class="room-header">
-                    <span class="room-type-tag"><?= htmlspecialchars($room['type']) ?></span>
+                    <span class="badge badge-success" style="margin-bottom: 15px;"><?= htmlspecialchars($room['type']) ?></span>
                     <h1 class="section-title" style="margin-bottom: 15px; font-size: 36px;"><?= htmlspecialchars($room['title']) ?></h1>
                     <div class="room-price-large">$<?= number_format($room['price'], 0) ?><span>/month</span></div>
                 </div>
@@ -100,6 +185,17 @@ include 'includes/header.php';
                                 <p><?= htmlspecialchars($room['address']) ?></p>
                             </div>
                         </div>
+                    </div>
+
+                    <div style="margin-top: 25px; border-radius: 12px; overflow: hidden; height: 250px; background: var(--color-surface-2); border: 1px solid var(--color-divider);">
+                        <?php 
+                        if (!empty($room['latitude']) && !empty($room['longitude'])) {
+                            $map_query = $room['latitude'] . ',' . $room['longitude'];
+                        } else {
+                            $map_query = ($room['address'] ?? '') . ' ' . $room['district'] . ' Phnom Penh';
+                        }
+                        ?>
+                        <iframe src="https://maps.google.com/maps?q=<?= urlencode($map_query) ?>&t=&z=15&ie=UTF8&iwloc=&output=embed" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
                     </div>
 
                     <div style="margin-top: 30px; padding-top: 25px; border-top: 1px solid var(--color-divider);">
@@ -142,7 +238,7 @@ include 'includes/header.php';
                             Call Landlord: <?= htmlspecialchars($room['phone']) ?>
                         </a>
                         
-                        <button onclick="openModal('message')" class="btn btn-outline" style="width: 100%; justify-content: center; border-radius: var(--radius-lg); padding: var(--space-4);">
+                        <button onclick="openMessageModal(<?= $room['id'] ?>, <?= $room['landlord_id'] ?>, '<?= htmlspecialchars($room['title'], ENT_QUOTES) ?>')" class="btn btn-outline" style="width: 100%; justify-content: center; border-radius: var(--radius-lg); padding: var(--space-4);">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                             Send Message
                         </button>
@@ -176,34 +272,95 @@ include 'includes/header.php';
     </div>
 </section>
 
-<!-- Message Modal -->
-<?php if (isset($_SESSION['user_id'])): ?>
-<div class="modal-overlay" id="modal-message">
-    <div class="modal" style="max-width: 450px;">
+<!-- Review Modal -->
+<div class="modal-overlay" id="modal-review" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width: 500px;">
         <div class="modal-header">
-            <h3>Contact Landlord</h3>
-            <button class="modal-close" onclick="closeModal('message')">
+            <h3>Write a Review</h3>
+            <button class="modal-close" onclick="closeReviewModal()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
         </div>
-        <div class="modal-body">
-            <form id="message-form">
+        <form id="reviewForm" onsubmit="submitReview(event)">
+            <div class="modal-body">
                 <input type="hidden" name="room_id" value="<?= $room['id'] ?>">
-                <input type="hidden" name="receiver_id" value="<?= $room['landlord_id'] ?>">
                 
                 <div class="form-group">
-                    <label>Inquiry for: <?= htmlspecialchars($room['title']) ?></label>
-                    <textarea name="message" class="form-control" rows="5" placeholder="Type your message to the landlord..." required style="width: 100%; padding: 15px; border-radius: var(--radius-lg); border: 1px solid var(--color-border); background: var(--color-surface-2); font-family: inherit; resize: none;"></textarea>
+                    <label>Rating (1-5)</label>
+                    <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 20px;" id="star-rating">
+                        <?php for($i=1; $i<=5; $i++): ?>
+                            <svg data-rating="<?= $i ?>" onclick="setRating(<?= $i ?>)" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" style="cursor: pointer;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        <?php endfor; ?>
+                    </div>
+                    <input type="hidden" name="rating" id="ratingValue" value="0" required>
                 </div>
-                
-                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px; border-radius: var(--radius-lg); justify-content: center;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 8px;"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-                    Send Message Now
-                </button>
-            </form>
-        </div>
+
+                <div class="form-group">
+                    <label>Your Comment</label>
+                    <textarea name="comment" class="form-control" rows="4" required placeholder="Tell us about your experience..." style="resize: vertical;"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeReviewModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Submit Review</button>
+            </div>
+        </form>
     </div>
 </div>
-<?php endif; ?>
+
+<script>
+let currentRating = 0;
+
+function openReviewModal() {
+    document.getElementById('modal-review').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeReviewModal() {
+    document.getElementById('modal-review').classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+function setRating(rating) {
+    currentRating = rating;
+    document.getElementById('ratingValue').value = rating;
+    const stars = document.querySelectorAll('#star-rating svg');
+    stars.forEach((star, index) => {
+        if (index < rating) {
+            star.setAttribute('fill', '#F59E0B');
+        } else {
+            star.setAttribute('fill', 'none');
+        }
+    });
+}
+
+function submitReview(event) {
+    event.preventDefault();
+    
+    if (currentRating === 0) {
+        alert('Please select a star rating.');
+        return;
+    }
+    
+    const formData = new FormData(document.getElementById('reviewForm'));
+    fetch(window.baseUrl + 'student/process-review.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.reload();
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert('An error occurred while submitting the review.');
+    });
+}
+</script>
 
 <?php include 'includes/footer.php'; ?>
